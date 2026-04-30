@@ -13,6 +13,7 @@ import (
 	"github.com/Roman77St/discount/internal/config"
 	"github.com/Roman77St/discount/internal/database"
 	"github.com/Roman77St/discount/internal/handler"
+	"github.com/Roman77St/discount/internal/http/middleware"
 	"github.com/Roman77St/discount/internal/logger"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -53,10 +54,12 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", handler.HealthHandler)
 
+	handler := middleware.Chain(mux, middleware.Logging(log))
+
 	// 8. Create HTTP server
 	server := &http.Server{
 		Addr:    fmt.Sprintf("%s:%s", cfg.AppHost, cfg.AppPort),
-		Handler: mux,
+		Handler: handler,
 		ReadTimeout: 5 * time.Second,
 		WriteTimeout: 10 * time.Second,
 		IdleTimeout: 120 * time.Second,
