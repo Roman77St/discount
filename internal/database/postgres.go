@@ -2,26 +2,21 @@ package database
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 	"time"
 
-	"github.com/Roman77St/discount/internal/config"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+func InitPostgresPool(ctx context.Context, dbUrl string, log *slog.Logger) (*pgxpool.Pool, error) {
+	log.Info("connecting to database", "db_url", dbUrl)
 
-
-func InitPostgresPool(ctx context.Context, cfg *config.Config, logger *slog.Logger) (*pgxpool.Pool, error) {
 	ctx, cancel := context.WithTimeout(ctx, time.Second* 5)
 	defer cancel()
 
-	dsn := fmt.Sprintf("postgresql://%s:%s@%s:%s/%s",
-		cfg.DBUser, cfg.DBPassword, cfg.DBHost, cfg.DBPort, cfg.DBName)
-
-	dbConfig, err := pgxpool.ParseConfig(dsn)
+	dbConfig, err := pgxpool.ParseConfig(dbUrl)
 	if err != nil {
-		logger.Error("Failed to parse PostgreSQL DSN", "error", err)
+		log.Error("Failed to parse PostgreSQL DSN", "error", err)
 		return nil, err
 	}
 
@@ -29,8 +24,16 @@ func InitPostgresPool(ctx context.Context, cfg *config.Config, logger *slog.Logg
 
 	pool, err := pgxpool.NewWithConfig(ctx, dbConfig)
 	if err != nil {
-		logger.Error("Failed to create PostgreSQL connection pool", "error", err)
+		log.Error("Failed to create PostgreSQL connection pool", "error", err)
 		return nil, err
 	}
+
+	if err := pool.Ping(ctx); err != nil {
+		log.Error("Failed to ping PostgreSQL database", "error", err)
+		pool.Close()
+		return nil, err
+	}
+	log.Info("database connection pool initialized successfully")
+
 	return pool, nil
 }
